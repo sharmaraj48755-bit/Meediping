@@ -51,6 +51,8 @@ export interface UserProfile {
   email: string;
   phone?: string;
   role: UserRole;
+  allergy_issues?: string;
+  has_no_allergies?: boolean;
   created_at: string;
 }
 

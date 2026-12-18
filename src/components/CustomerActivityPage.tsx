@@ -85,39 +85,40 @@ export function CustomerActivityPage({
         )}
       </div>
 
-      {/* Submitted Requests & Pharmacy Responses */}
-      <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <h2 style={{ margin: 0, fontSize: 17 }}>Medicine Requests & Responses</h2>
+      <div className="desktop-activity-layout">
+        {/* Submitted Requests & Pharmacy Responses */}
+        <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <h2 style={{ margin: 0, fontSize: 17 }}>Medicine Requests & Responses</h2>
 
-        {myRequests.length === 0 ? (
-          <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 14 }}>
-            You haven’t checked any pharmacies yet.
-          </p>
-        ) : (
-          myRequests.map((req) => (
-            <div
-              key={req.id}
-              style={{
-                border: '1px solid var(--border)',
-                borderRadius: 12,
-                padding: 16,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 10,
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                <div>
-                  <strong style={{ fontSize: 16 }}>{req.requested_medicine_name}</strong>
-                  <div style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginTop: 2 }}>
-                    {req.medicine.generic_name} • {req.strength_display} •{' '}
-                    {DOSAGE_FORM_LABELS[req.dosage_form]} • {RELEASE_TYPE_LABELS[req.release_type]}
+          {myRequests.length === 0 ? (
+            <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 14 }}>
+              You haven’t checked any pharmacies yet.
+            </p>
+          ) : (
+            myRequests.map((req) => (
+              <div
+                key={req.id}
+                style={{
+                  border: '1px solid var(--border)',
+                  borderRadius: 12,
+                  padding: 16,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                  <div>
+                    <strong style={{ fontSize: 16 }}>{req.requested_medicine_name}</strong>
+                    <div style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+                      {req.medicine.generic_name} • {req.strength_display} •{' '}
+                      {DOSAGE_FORM_LABELS[req.dosage_form]} • {RELEASE_TYPE_LABELS[req.release_type]}
+                    </div>
+                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                      {BRAND_PREFERENCE_LABELS[req.brand_preference].title}
+                    </div>
                   </div>
-                  <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>
-                    {BRAND_PREFERENCE_LABELS[req.brand_preference].title}
-                  </div>
-                </div>
-                <div style={{ textAlign: 'right' }}>
+                  <div className="responsive-meta-align">
                   <span
                     className={`badge ${
                       req.status === 'completed'
@@ -200,92 +201,97 @@ export function CustomerActivityPage({
             </div>
           ))
         )}
-      </section>
-
-      {/* Recent Searches */}
-      <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 17 }}>Recent Searches</h2>
-        {mySearchLogs.length === 0 ? (
-          <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 14 }}>
-            No recent searches.
-          </p>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {mySearchLogs.map((log) => (
-              <div
-                key={log.id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: 8,
-                  padding: '10px 12px',
-                  border: '1px solid var(--border)',
-                  borderRadius: 10,
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Search size={14} color="var(--text-muted)" />
-                  <strong>{log.search_query}</strong>
-                  {log.selected_label && (
-                    <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                      → {log.selected_label}
-                    </span>
-                  )}
-                </div>
-                <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                  {new Date(log.searched_at).toLocaleDateString()}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Missing Medicine Reports */}
-      {myReports.length > 0 && (
-        <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <h2 style={{ margin: 0, fontSize: 17 }}>Reported Missing Medicines</h2>
-          {myReports.map((rep) => (
-            <div
-              key={rep.id}
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '10px 12px',
-                border: '1px solid var(--border)',
-                borderRadius: 10,
-              }}
-            >
-              <div>
-                <strong>{rep.entered_name}</strong>
-                {rep.entered_strength && (
-                  <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                    {' '}• {rep.entered_strength}
-                  </span>
-                )}
-              </div>
-              <span
-                className={`badge ${
-                  rep.status === 'approved_added'
-                    ? 'badge-verified'
-                    : rep.status === 'rejected'
-                      ? 'badge-danger'
-                      : 'badge-pending'
-                }`}
-              >
-                {rep.status === 'approved_added'
-                  ? 'Added to catalogue'
-                  : rep.status === 'rejected'
-                    ? 'Not verified'
-                    : 'Under review'}
-              </span>
-            </div>
-          ))}
         </section>
-      )}
+
+        <div className="sticky-aside" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {/* Recent Searches */}
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <h2 style={{ margin: 0, fontSize: 17 }}>Recent Searches</h2>
+            {mySearchLogs.length === 0 ? (
+              <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 14 }}>
+                No recent searches.
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {mySearchLogs.map((log) => (
+                  <div
+                    key={log.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 8,
+                      padding: '10px 12px',
+                      border: '1px solid var(--border)',
+                      borderRadius: 10,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <Search size={14} color="var(--text-muted)" />
+                      <strong>{log.search_query}</strong>
+                      {log.selected_label && (
+                        <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                          → {log.selected_label}
+                        </span>
+                      )}
+                    </div>
+                    <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                      {new Date(log.searched_at).toLocaleDateString()}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Missing Medicine Reports */}
+          {myReports.length > 0 && (
+            <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <h2 style={{ margin: 0, fontSize: 17 }}>Reported Missing Medicines</h2>
+              {myReports.map((rep) => (
+                <div
+                  key={rep.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                    padding: '10px 12px',
+                    border: '1px solid var(--border)',
+                    borderRadius: 10,
+                  }}
+                >
+                  <div>
+                    <strong>{rep.entered_name}</strong>
+                    {rep.entered_strength && (
+                      <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                        {' '}• {rep.entered_strength}
+                      </span>
+                    )}
+                  </div>
+                  <span
+                    className={`badge ${
+                      rep.status === 'approved_added'
+                        ? 'badge-verified'
+                        : rep.status === 'rejected'
+                          ? 'badge-danger'
+                          : 'badge-pending'
+                    }`}
+                  >
+                    {rep.status === 'approved_added'
+                      ? 'Added to catalogue'
+                      : rep.status === 'rejected'
+                        ? 'Not verified'
+                        : 'Under review'}
+                  </span>
+                </div>
+              ))}
+            </section>
+          )}
+        </div>
+      </div>
 
       {profileTarget && (
         <PharmacyProfileModal

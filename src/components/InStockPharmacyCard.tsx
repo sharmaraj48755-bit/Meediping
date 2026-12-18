@@ -84,7 +84,7 @@ export function InStockPharmacyCard({
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5 }}>
+        <div className="in-stock-status">
           <span className={availability.badgeClass} style={{ fontSize: 13, padding: '5px 12px' }}>
             {availability.statusText}
           </span>
@@ -107,7 +107,7 @@ export function InStockPharmacyCard({
           borderRadius: 12,
           padding: 14,
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))',
           gap: 12,
           fontSize: 13.5,
         }}
@@ -179,21 +179,21 @@ export function InStockPharmacyCard({
           flexWrap: 'wrap',
         }}
       >
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', flex: '1 1 280px' }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', flex: '1 1 240px', width: '100%' }}>
           {directionsUrl ? (
             <a
               href={directionsUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-primary"
-              style={{ flex: '1 1 170px', textDecoration: 'none' }}
+              style={{ flex: '1 1 150px', textDecoration: 'none' }}
             >
               <Navigation size={16} />
               Get Directions
               <ExternalLink size={14} />
             </a>
           ) : (
-            <button type="button" className="btn btn-secondary" disabled style={{ flex: '1 1 170px' }}>
+            <button type="button" className="btn btn-secondary" disabled style={{ flex: '1 1 150px' }}>
               <Navigation size={16} />
               Directions Not Available
             </button>
@@ -203,13 +203,13 @@ export function InStockPharmacyCard({
             <a
               href={dialHref}
               className="btn btn-secondary"
-              style={{ flex: '1 1 150px', textDecoration: 'none' }}
+              style={{ flex: '1 1 140px', textDecoration: 'none' }}
             >
               <Phone size={16} />
               Call Pharmacy
             </a>
           ) : (
-            <button type="button" className="btn btn-secondary" disabled style={{ flex: '1 1 150px' }}>
+            <button type="button" className="btn btn-secondary" disabled style={{ flex: '1 1 140px' }}>
               <Phone size={16} />
               Phone Not Available
             </button>

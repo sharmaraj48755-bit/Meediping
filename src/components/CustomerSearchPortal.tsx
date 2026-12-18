@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   Clock,
@@ -8,6 +9,7 @@ import {
   Phone,
   Search,
   ShieldCheck,
+  User,
 } from 'lucide-react';
 import {
   BRAND_PREFERENCE_LABELS,
@@ -37,6 +39,10 @@ import { PharmacyProfileModal } from './PharmacyProfileModal';
 import { VerificationBadge } from './StatusBadges';
 
 interface CustomerSearchPortalProps {
+  customerName?: string;
+  customerAllergies?: string;
+  customerHasNoAllergies?: boolean;
+  onEditProfile?: () => void;
   medicines: EnrichedMedicine[];
   pharmacies: Pharmacy[];
   requests: HydratedAvailabilityRequest[];
@@ -74,6 +80,10 @@ const SIMPLE_PREF_OPTIONS: Array<{ value: BrandPreference; label: string }> = [
 ];
 
 export function CustomerSearchPortal({
+  customerName,
+  customerAllergies,
+  customerHasNoAllergies,
+  onEditProfile,
   medicines,
   pharmacies,
   requests,
@@ -133,6 +143,31 @@ export function CustomerSearchPortal({
     () => requests.find((r) => r.request_code === activeRequestCode) ?? null,
     [requests, activeRequestCode]
   );
+
+  const previewMatch = selectedMatch ?? (matches.length === 1 ? matches[0] : null);
+
+  const matchedAllergyTerms = useMemo(() => {
+    if (!previewMatch || !customerAllergies || customerHasNoAllergies) return [];
+    const tokens = customerAllergies
+      .split(/[,;\n]+/)
+      .map((t) => t.trim().toLowerCase())
+      .filter((t) => t.length >= 3);
+    if (tokens.length === 0) return [];
+
+    const haystack = [
+      previewMatch.medicine.generic_name,
+      previewMatch.matchedBrand.brand_name,
+      ...previewMatch.medicine.ingredients.map((i) => i.active_ingredient),
+    ]
+      .join(' ')
+      .toLowerCase();
+
+    return tokens.filter((tok) => {
+      if (haystack.includes(tok)) return true;
+      const words = tok.split(/\s+/).filter((w) => w.length >= 4);
+      return words.some((w) => haystack.includes(w));
+    });
+  }, [previewMatch, customerAllergies, customerHasNoAllergies]);
 
   const handleUseCurrentLocation = () => {
     setErrorMsg(null);
@@ -283,56 +318,59 @@ export function CustomerSearchPortal({
           </button>
         </div>
 
-        {/* Summary Header Card */}
-        <section className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
-            <div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--brand-primary)', marginBottom: 4 }}>
-                Request sent to {activeRequest.targets.length} nearby verified pharmacies
+        <div className="desktop-results-layout">
+          <div className="sticky-aside" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {/* Summary Header Card */}
+            <section className="card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--brand-primary)', marginBottom: 4 }}>
+                    Request sent to {activeRequest.targets.length} nearby verified pharmacies
+                  </div>
+                  <h1 style={{ margin: 0, fontSize: 22, letterSpacing: '-0.02em' }}>
+                    {activeRequest.requested_medicine_name}
+                  </h1>
+                  <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--text-secondary)' }}>
+                    {activeRequest.medicine.generic_name} • {activeRequest.strength_display} •{' '}
+                    {DOSAGE_FORM_LABELS[activeRequest.dosage_form]} •{' '}
+                    {RELEASE_TYPE_LABELS[activeRequest.release_type]}
+                  </p>
+                  <p style={{ margin: '6px 0 0', fontSize: 13.5, color: 'var(--text-muted)' }}>
+                    Brand preference: <strong>{BRAND_PREFERENCE_LABELS[activeRequest.brand_preference].title}</strong>
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setShowMapOnResults((v) => !v)}
+                >
+                  <MapPin size={15} />
+                  {showMapOnResults ? 'Hide map' : 'Show on map'}
+                </button>
               </div>
-              <h1 style={{ margin: 0, fontSize: 24, letterSpacing: '-0.02em' }}>
-                {activeRequest.requested_medicine_name}
-              </h1>
-              <p style={{ margin: '6px 0 0', fontSize: 14.5, color: 'var(--text-secondary)' }}>
-                {activeRequest.medicine.generic_name} • {activeRequest.strength_display} •{' '}
-                {DOSAGE_FORM_LABELS[activeRequest.dosage_form]} •{' '}
-                {RELEASE_TYPE_LABELS[activeRequest.release_type]}
-              </p>
-              <p style={{ margin: '6px 0 0', fontSize: 13.5, color: 'var(--text-muted)' }}>
-                Brand preference: <strong>{BRAND_PREFERENCE_LABELS[activeRequest.brand_preference].title}</strong>
-              </p>
+            </section>
+
+            {showMapOnResults && (
+              <section className="card">
+                <PharmacyMapView
+                  pharmacies={pharmacies}
+                  userLat={coords.lat}
+                  userLng={coords.lng}
+                  selectedPharmacyIds={activeRequest.targets.map((t) => t.pharmacy_id)}
+                  selectable={false}
+                />
+              </section>
+            )}
+          </div>
+
+          {/* Pharmacy Responses */}
+          <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px' }}>
+              <h2 style={{ margin: 0, fontSize: 17 }}>
+                Pharmacy Responses ({repliedCount} of {activeRequest.targets.length} replied)
+              </h2>
             </div>
-
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setShowMapOnResults((v) => !v)}
-            >
-              <MapPin size={15} />
-              {showMapOnResults ? 'Hide map' : 'Show on map'}
-            </button>
-          </div>
-        </section>
-
-        {showMapOnResults && (
-          <section className="card">
-            <PharmacyMapView
-              pharmacies={pharmacies}
-              userLat={coords.lat}
-              userLng={coords.lng}
-              selectedPharmacyIds={activeRequest.targets.map((t) => t.pharmacy_id)}
-              selectable={false}
-            />
-          </section>
-        )}
-
-        {/* Pharmacy Responses */}
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px' }}>
-            <h2 style={{ margin: 0, fontSize: 17 }}>
-              Pharmacy Responses ({repliedCount} of {activeRequest.targets.length} replied)
-            </h2>
-          </div>
 
           {sortedTargets.map((target) => {
             const reply = target.reply;
@@ -420,7 +458,7 @@ export function CustomerSearchPortal({
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+                <div className="in-stock-status">
                   {reply ? (
                     <>
                       <span className={availability.badgeClass}>{availability.statusText}</span>
@@ -448,7 +486,8 @@ export function CustomerSearchPortal({
               </div>
             );
           })}
-        </section>
+          </section>
+        </div>
 
         {profilePharmacy && (
           <PharmacyProfileModal
@@ -468,15 +507,57 @@ export function CustomerSearchPortal({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       <div style={{ textAlign: 'center', paddingTop: 8 }}>
-        <h1 style={{ margin: 0, fontSize: 32, fontWeight: 800, letterSpacing: '-0.03em' }}>
+        <h1 className="hero-title">
           Find your medicine nearby
         </h1>
-        <p style={{ margin: '10px auto 0', maxWidth: 520, fontSize: 16, color: 'var(--text-secondary)' }}>
+        <p className="hero-subtitle">
           Search a medicine, enter your area, and check real-time availability across nearby verified pharmacies.
         </p>
       </div>
 
-      <form onSubmit={handleFindMedicine} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {customerName && (
+        <div
+          className="card-compact"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+            padding: '12px 16px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 13.5 }}>
+            <User size={16} color="var(--brand-primary)" />
+            <span>
+              Hi, <strong>{customerName}</strong>
+            </span>
+            <span style={{ color: 'var(--border-strong)' }}>•</span>
+            {customerAllergies && !customerHasNoAllergies ? (
+              <span className="badge badge-pending">
+                <AlertTriangle size={12} />
+                Allergies: {customerAllergies}
+              </span>
+            ) : (
+              <span className="badge badge-verified">
+                No known allergies
+              </span>
+            )}
+          </div>
+          {onEditProfile && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={onEditProfile}
+            >
+              Edit Name / Allergies
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="desktop-search-layout">
+        <form onSubmit={handleFindMedicine} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
         {/* 1. Medicine Search Bar */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <label htmlFor="medicine-search" style={{ fontSize: 14, fontWeight: 700 }}>
@@ -656,6 +737,17 @@ export function CustomerSearchPortal({
           </div>
         </div>
 
+        {matchedAllergyTerms.length > 0 && (
+          <div className="banner banner-danger">
+            <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div>
+              <strong>Allergy Reminder:</strong> You listed{' '}
+              <strong>{matchedAllergyTerms.join(', ')}</strong> in your allergy profile, which matches{' '}
+              <strong>{previewMatch?.medicine.generic_name}</strong>. Please confirm with a pharmacist or doctor before requesting or taking this medicine.
+            </div>
+          </div>
+        )}
+
         {errorMsg && <div className="banner banner-warning">{errorMsg}</div>}
 
         {reportSubmitted && (
@@ -694,6 +786,43 @@ export function CustomerSearchPortal({
           </span>
         </div>
       </form>
+
+        {/* Nearby Verified Pharmacies Sidebar (2nd column on desktop, stacked below on mobile/tablet) */}
+        <aside className="card sticky-aside" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <h2 style={{ margin: 0, fontSize: 17 }}>Nearby Verified Pharmacies</h2>
+            <span className="badge badge-verified">
+              <ShieldCheck size={12} />
+              {verifiedNearbyPharmacies.length} Active
+            </span>
+          </div>
+          <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)' }}>
+            Only drug-license verified pharmacies near <strong>{locationText || 'your area'}</strong> receive your availability request.
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {verifiedNearbyPharmacies.map((p) => {
+              const opening = evaluateOpeningStatus(p.opening_hours);
+              return (
+                <div
+                  key={p.id}
+                  className="card-compact"
+                  style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 4 }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <strong style={{ fontSize: 14 }}>{p.name}</strong>
+                    <span className="badge badge-neutral">
+                      {p.distanceKm !== null ? `${p.distanceKm} km` : 'Nearby'}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                    {formatPharmacyLocality(p)} • {opening.statusLabel}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </aside>
+      </div>
 
       {/* Simple Missing Medicine Modal */}
       {showReportModal && (

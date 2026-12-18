@@ -122,8 +122,7 @@ export function PharmacistDashboard({
 
           {myPharmacies.length > 1 && (
             <select
-              className="select-field"
-              style={{ width: 'auto', minWidth: 220 }}
+              className="select-field staff-account-select"
               value={activePharmacy?.id}
               onChange={(e) => setSelectedPharmacyId(e.target.value)}
             >
@@ -420,7 +419,7 @@ export function PharmacistDashboard({
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                     <input
                       className="input-field"
-                      style={{ flex: '1 1 280px' }}
+                      style={{ flex: '1 1 min(260px, 100%)' }}
                       value={draft.notes}
                       onChange={(e) => setDraft({ notes: e.target.value })}
                       placeholder="Optional pharmacy note (counter pickup window, pack size, etc.)..."

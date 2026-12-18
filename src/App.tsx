@@ -14,8 +14,10 @@ import {
 import { AdminPortal } from './components/AdminPortal';
 import { AuthModal } from './components/AuthModal';
 import { CustomerActivityPage } from './components/CustomerActivityPage';
+import { CustomerOnboardingGate } from './components/CustomerOnboardingGate';
 import { CustomerSearchPortal } from './components/CustomerSearchPortal';
 import { PharmacyMapView } from './components/PharmacyMapView';
+import { PharmacyPortalGate } from './components/PharmacyPortalGate';
 import { PharmacistDashboard } from './components/PharmacistDashboard';
 import { isSupabaseConfigured } from './lib/supabaseClient';
 import {
@@ -24,16 +26,20 @@ import {
   adminUpdatePharmacyStatus,
   clearCustomerSearchActivity,
   hydrateRequests,
+  loadOnboardingState,
   loadState,
   logCustomerSearch,
   registerUserAccount,
   resetDemoState,
   revealTargetComposition,
+  saveCustomerOnboardingProfile,
+  saveOnboardingState,
   submitAvailabilityRequest,
   submitMissingMedicineReport,
   submitPharmacyReply,
   syncFromSupabaseIfConfigured,
   type MediPingLocalState,
+  type OnboardingSessionState,
 } from './services/medipingService';
 import type { UserProfile } from './types/mediping';
 
@@ -42,18 +48,26 @@ type StaffTab = 'pharmacist' | 'admin' | 'pharmacies';
 
 export function App() {
   const [state, setState] = useState<MediPingLocalState>(() => loadState());
+  const [onboarding, setOnboarding] = useState<OnboardingSessionState>(() => loadOnboardingState());
   const [portalMode, setPortalMode] = useState<'customer' | 'staff'>('customer');
   const [customerPage, setCustomerPage] = useState<CustomerPage>('home');
   const [staffTab, setStaffTab] = useState<StaffTab>('pharmacist');
 
   const [customerUserId, setCustomerUserId] = useState<string>(
-    () => loadState().profiles.find((p) => p.role === 'customer')?.id ?? 'usr-cust-1'
+    () =>
+      loadOnboardingState().activeCustomerId ??
+      loadState().profiles.find((p) => p.role === 'customer')?.id ??
+      'usr-cust-1'
   );
   const [staffUserId, setStaffUserId] = useState<string>(
-    () => loadState().profiles.find((p) => p.role === 'pharmacist')?.id ?? 'usr-pharm-1'
+    () =>
+      loadOnboardingState().activePharmacyUserId ??
+      loadState().profiles.find((p) => p.role === 'pharmacist')?.id ??
+      'usr-pharm-1'
   );
 
   const [showRegisterModal, setShowRegisterModal] = useState(false);
+  const [showEditProfileModal, setShowEditProfileModal] = useState(false);
 
   useEffect(() => {
     void syncFromSupabaseIfConfigured().then((synced) => {
@@ -84,10 +98,19 @@ export function App() {
 
   const hydratedRequests = useMemo(() => hydrateRequests(state), [state]);
 
+  const updateOnboarding = (next: OnboardingSessionState) => {
+    setOnboarding(next);
+    saveOnboardingState(next);
+  };
+
   const handleOpenStaffPortal = (preferredRole?: 'pharmacist' | 'admin') => {
     if (preferredRole) {
-      const match = staffProfiles.find((p) => p.role === preferredRole);
-      if (match) setStaffUserId(match.id);
+      if (preferredRole === 'pharmacist' && onboarding.activePharmacyUserId) {
+        setStaffUserId(onboarding.activePharmacyUserId);
+      } else {
+        const match = staffProfiles.find((p) => p.role === preferredRole);
+        if (match) setStaffUserId(match.id);
+      }
       setStaffTab(preferredRole === 'admin' ? 'admin' : 'pharmacist');
     } else {
       setStaffTab(staffUser.role === 'admin' ? 'admin' : 'pharmacist');
@@ -99,15 +122,56 @@ export function App() {
     setStaffUserId(userId);
     const next = staffProfiles.find((p) => p.id === userId);
     if (next?.role === 'admin') setStaffTab('admin');
-    if (next?.role === 'pharmacist') setStaffTab('pharmacist');
+    if (next?.role === 'pharmacist') {
+      setStaffTab('pharmacist');
+      updateOnboarding({
+        ...onboarding,
+        pharmacyOnboarded: true,
+        activePharmacyUserId: next.id,
+      });
+    }
+  };
+
+  const handleCustomerOnboardingComplete = (input: {
+    fullName: string;
+    allergyIssues: string;
+    hasNoAllergies: boolean;
+  }) => {
+    const { state: nextState, user } = saveCustomerOnboardingProfile(state, {
+      existingUserId: onboarding.activeCustomerId ?? customerUser.id,
+      ...input,
+    });
+    setState(nextState);
+    setCustomerUserId(user.id);
+    updateOnboarding({
+      ...onboarding,
+      customerOnboarded: true,
+      activeCustomerId: user.id,
+    });
+    setShowEditProfileModal(false);
   };
 
   const handleResetDemo = () => {
     const fresh = resetDemoState();
     setState(fresh);
+    setOnboarding(loadOnboardingState());
     setCustomerUserId(fresh.profiles.find((p) => p.role === 'customer')?.id ?? fresh.profiles[0].id);
     setStaffUserId(fresh.profiles.find((p) => p.role === 'pharmacist')?.id ?? fresh.profiles[0].id);
   };
+
+  const showFirstTimeCustomerGate = portalMode === 'customer' && !onboarding.customerOnboarded;
+  const showFirstTimePharmacyGate =
+    portalMode === 'staff' && staffTab === 'pharmacist' && !onboarding.pharmacyOnboarded;
+
+  if (showFirstTimeCustomerGate) {
+    return (
+      <CustomerOnboardingGate
+        mode="gate"
+        onComplete={handleCustomerOnboardingComplete}
+        onOpenStaffPortal={(role) => handleOpenStaffPortal(role)}
+      />
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -157,6 +221,10 @@ export function App() {
           <main className="customer-container">
             {customerPage === 'home' ? (
               <CustomerSearchPortal
+                customerName={customerUser.full_name}
+                customerAllergies={customerUser.allergy_issues}
+                customerHasNoAllergies={customerUser.has_no_allergies}
+                onEditProfile={() => setShowEditProfileModal(true)}
                 medicines={state.medicines}
                 pharmacies={state.pharmacies}
                 requests={hydratedRequests}
@@ -290,20 +358,36 @@ export function App() {
                 </button>
               </nav>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <select
-                  aria-label="Staff Account"
-                  className="select-field"
-                  style={{ width: 'auto', minWidth: 200, fontSize: 13, padding: '7px 10px' }}
-                  value={staffUser.id}
-                  onChange={(e) => handleStaffAccountChange(e.target.value)}
-                >
-                  {staffProfiles.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.role.toUpperCase()}: {u.full_name}
-                    </option>
-                  ))}
-                </select>
+              <div className="staff-controls">
+                {!showFirstTimePharmacyGate && (
+                  <select
+                    aria-label="Staff Account"
+                    className="select-field staff-account-select"
+                    value={staffUser.id}
+                    onChange={(e) => handleStaffAccountChange(e.target.value)}
+                  >
+                    {staffProfiles.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.role.toUpperCase()}: {u.full_name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {staffTab === 'pharmacist' && onboarding.pharmacyOnboarded && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() =>
+                      updateOnboarding({
+                        ...onboarding,
+                        pharmacyOnboarded: false,
+                        activePharmacyUserId: null,
+                      })
+                    }
+                  >
+                    Switch Pharmacy
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
@@ -325,32 +409,66 @@ export function App() {
           </header>
 
           <main className="staff-container">
-            {staffTab === 'pharmacist' && staffUser.role === 'pharmacist' && (
-              <PharmacistDashboard
-                currentUser={staffUser}
+            {showFirstTimePharmacyGate ? (
+              <PharmacyPortalGate
+                existingPharmacists={staffProfiles.filter((u) => u.role === 'pharmacist')}
                 pharmacies={state.pharmacies}
-                medicines={state.medicines}
-                requests={hydratedRequests}
-                onRevealComposition={async (targetId) => {
-                  const next = await revealTargetComposition(state, targetId);
-                  setState(next);
-                }}
-                onSubmitReply={async (input) => {
-                  const target = state.targets.find((t) => t.id === input.targetId);
-                  if (!target) throw new Error('Target record not found.');
-                  const next = await submitPharmacyReply(state, {
-                    request: input.request,
-                    target,
-                    responder: staffUser,
-                    availabilityStatus: input.availabilityStatus,
-                    matchedBrand: input.matchedBrand,
-                    priceEstimate: input.priceEstimate,
-                    stockQuantity: input.stockQuantity,
-                    pharmacyNotes: input.pharmacyNotes,
+                onRegisterPharmacy={async (input) => {
+                  const { state: next, user } = await registerUserAccount(state, {
+                    fullName: input.fullName,
+                    email: input.email,
+                    phone: input.phone,
+                    role: 'pharmacist',
+                    pharmacyDetails: input.pharmacyDetails,
                   });
                   setState(next);
+                  setStaffUserId(user.id);
+                  setStaffTab('pharmacist');
+                  updateOnboarding({
+                    ...onboarding,
+                    pharmacyOnboarded: true,
+                    activePharmacyUserId: user.id,
+                  });
+                }}
+                onSelectExistingPharmacist={(userId) => {
+                  setStaffUserId(userId);
+                  setStaffTab('pharmacist');
+                  updateOnboarding({
+                    ...onboarding,
+                    pharmacyOnboarded: true,
+                    activePharmacyUserId: userId,
+                  });
                 }}
               />
+            ) : (
+              staffTab === 'pharmacist' &&
+              staffUser.role === 'pharmacist' && (
+                <PharmacistDashboard
+                  currentUser={staffUser}
+                  pharmacies={state.pharmacies}
+                  medicines={state.medicines}
+                  requests={hydratedRequests}
+                  onRevealComposition={async (targetId) => {
+                    const next = await revealTargetComposition(state, targetId);
+                    setState(next);
+                  }}
+                  onSubmitReply={async (input) => {
+                    const target = state.targets.find((t) => t.id === input.targetId);
+                    if (!target) throw new Error('Target record not found.');
+                    const next = await submitPharmacyReply(state, {
+                      request: input.request,
+                      target,
+                      responder: staffUser,
+                      availabilityStatus: input.availabilityStatus,
+                      matchedBrand: input.matchedBrand,
+                      priceEstimate: input.priceEstimate,
+                      stockQuantity: input.stockQuantity,
+                      pharmacyNotes: input.pharmacyNotes,
+                    });
+                    setState(next);
+                  }}
+                />
+              )
             )}
 
             {staffTab === 'admin' && staffUser.role === 'admin' && (
@@ -402,6 +520,17 @@ export function App() {
         </>
       )}
 
+      {showEditProfileModal && (
+        <CustomerOnboardingGate
+          mode="modal"
+          initialName={customerUser.full_name}
+          initialAllergies={customerUser.allergy_issues ?? ''}
+          initialNoAllergies={Boolean(customerUser.has_no_allergies)}
+          onComplete={handleCustomerOnboardingComplete}
+          onClose={() => setShowEditProfileModal(false)}
+        />
+      )}
+
       {showRegisterModal && (
         <AuthModal
           onClose={() => setShowRegisterModal(false)}
@@ -412,10 +541,22 @@ export function App() {
               setCustomerUserId(user.id);
               setPortalMode('customer');
               setCustomerPage('home');
+              updateOnboarding({
+                ...onboarding,
+                customerOnboarded: true,
+                activeCustomerId: user.id,
+              });
             } else {
               setStaffUserId(user.id);
               setPortalMode('staff');
               setStaffTab(user.role === 'admin' ? 'admin' : 'pharmacist');
+              if (user.role === 'pharmacist') {
+                updateOnboarding({
+                  ...onboarding,
+                  pharmacyOnboarded: true,
+                  activePharmacyUserId: user.id,
+                });
+              }
             }
           }}
         />

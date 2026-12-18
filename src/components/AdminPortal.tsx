@@ -315,7 +315,7 @@ export function AdminPortal({
 
               {/* Active Ingredients & Individual Strengths */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <label style={{ fontSize: 12.5, fontWeight: 700 }}>
                     Active Ingredients & Individual Strengths *
                   </label>
@@ -361,7 +361,7 @@ export function AdminPortal({
                       />
                       <input
                         className="input-field"
-                        style={{ width: 95 }}
+                        style={{ width: 'min(95px, 36%)', flexShrink: 0 }}
                         placeholder="Unit"
                         value={ing.strengthUnit}
                         onChange={(e) =>
@@ -441,7 +441,7 @@ export function AdminPortal({
             </form>
           )}
 
-          <div className="table-wrap">
+          <div className="table-wrap admin-desktop-table">
             <table className="data-table">
               <thead>
                 <tr>
@@ -509,6 +509,33 @@ export function AdminPortal({
               </tbody>
             </table>
           </div>
+
+          <div className="admin-mobile-cards">
+            {filteredMedicines.map((m) => (
+              <div key={m.id} className="card-compact" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span className="mono badge badge-neutral">{m.catalogue_code}</span>
+                  <VerificationBadge status={m.verification_status} />
+                </div>
+                <div>
+                  <strong style={{ fontSize: 15 }}>{m.generic_name}</strong>
+                  <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+                    {DOSAGE_FORM_LABELS[m.dosage_form]} • {RELEASE_TYPE_LABELS[m.release_type]}
+                  </div>
+                </div>
+                <div style={{ fontSize: 13 }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Brands: </span>
+                  {m.brands.map((b) => `${b.brand_name} (${b.manufacturer})`).join(', ')}
+                </div>
+                <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                  {m.ingredients.map((ing) => `${ing.active_ingredient} ${ing.strength_value}${ing.strength_unit}`).join(' + ')}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  {m.data_source.source_name} • Verified {formatVerificationDate(m.last_verified_at)}
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
       )}
 
@@ -527,87 +554,153 @@ export function AdminPortal({
           {reports.length === 0 ? (
             <p style={{ margin: 0, color: 'var(--text-muted)' }}>No missing medicine reports yet.</p>
           ) : (
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Reported Medicine</th>
-                    <th>Customer Details</th>
-                    <th>Notes</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {reports.map((rep) => (
-                    <tr key={rep.id}>
-                      <td>
-                        <strong>{rep.entered_name}</strong>
-                        <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                          {[
-                            rep.entered_generic_name,
-                            rep.entered_strength,
-                            rep.entered_dosage_form,
-                            rep.entered_release_type,
-                            rep.entered_manufacturer,
-                          ]
-                            .filter(Boolean)
-                            .join(' • ') || 'No extra fields provided'}
-                        </div>
-                      </td>
-                      <td>
-                        <div>{rep.customer_name}</div>
-                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                          {new Date(rep.created_at).toLocaleString()}
-                        </div>
-                      </td>
-                      <td style={{ maxWidth: 260 }}>{rep.additional_notes ?? '—'}</td>
-                      <td>
-                        <span
-                          className={`badge ${
-                            rep.status === 'approved_added'
-                              ? 'badge-verified'
-                              : rep.status === 'rejected'
-                                ? 'badge-danger'
-                                : 'badge-pending'
-                          }`}
-                        >
-                          {rep.status.replace('_', ' ')}
-                        </span>
-                      </td>
-                      <td>
-                        {rep.status === 'pending_review' ? (
-                          <div style={{ display: 'flex', gap: 6 }}>
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-sm"
-                              onClick={() => openApproveReportForm(rep)}
-                            >
-                              <CheckCircle2 size={13} />
-                              Validate & Add
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-danger btn-sm"
-                              onClick={() =>
-                                onRejectReport(rep.id, 'Could not verify against authorized formulary.')
-                              }
-                            >
-                              <XCircle size={13} />
-                              Reject
-                            </button>
-                          </div>
-                        ) : (
-                          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                            {rep.review_source_note ?? 'Reviewed'}
-                          </span>
-                        )}
-                      </td>
+            <>
+              <div className="table-wrap admin-desktop-table">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Reported Medicine</th>
+                      <th>Customer Details</th>
+                      <th>Notes</th>
+                      <th>Status</th>
+                      <th>Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {reports.map((rep) => (
+                      <tr key={rep.id}>
+                        <td>
+                          <strong>{rep.entered_name}</strong>
+                          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                            {[
+                              rep.entered_generic_name,
+                              rep.entered_strength,
+                              rep.entered_dosage_form,
+                              rep.entered_release_type,
+                              rep.entered_manufacturer,
+                            ]
+                              .filter(Boolean)
+                              .join(' • ') || 'No extra fields provided'}
+                          </div>
+                        </td>
+                        <td>
+                          <div>{rep.customer_name}</div>
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                            {new Date(rep.created_at).toLocaleString()}
+                          </div>
+                        </td>
+                        <td style={{ maxWidth: 260 }}>{rep.additional_notes ?? '—'}</td>
+                        <td>
+                          <span
+                            className={`badge ${
+                              rep.status === 'approved_added'
+                                ? 'badge-verified'
+                                : rep.status === 'rejected'
+                                  ? 'badge-danger'
+                                  : 'badge-pending'
+                            }`}
+                          >
+                            {rep.status.replace('_', ' ')}
+                          </span>
+                        </td>
+                        <td>
+                          {rep.status === 'pending_review' ? (
+                            <div style={{ display: 'flex', gap: 6 }}>
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                onClick={() => openApproveReportForm(rep)}
+                              >
+                                <CheckCircle2 size={13} />
+                                Validate & Add
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-danger btn-sm"
+                                onClick={() =>
+                                  onRejectReport(rep.id, 'Could not verify against authorized formulary.')
+                                }
+                              >
+                                <XCircle size={13} />
+                                Reject
+                              </button>
+                            </div>
+                          ) : (
+                            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                              {rep.review_source_note ?? 'Reviewed'}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="admin-mobile-cards">
+                {reports.map((rep) => (
+                  <div key={rep.id} className="card-compact" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <strong style={{ fontSize: 15 }}>{rep.entered_name}</strong>
+                      <span
+                        className={`badge ${
+                          rep.status === 'approved_added'
+                            ? 'badge-verified'
+                            : rep.status === 'rejected'
+                              ? 'badge-danger'
+                              : 'badge-pending'
+                        }`}
+                      >
+                        {rep.status.replace('_', ' ')}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                      {[
+                        rep.entered_generic_name,
+                        rep.entered_strength,
+                        rep.entered_dosage_form,
+                        rep.entered_release_type,
+                        rep.entered_manufacturer,
+                      ]
+                        .filter(Boolean)
+                        .join(' • ') || 'No extra fields provided'}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                      Reported by {rep.customer_name} • {new Date(rep.created_at).toLocaleString()}
+                    </div>
+                    {rep.additional_notes && (
+                      <div style={{ fontSize: 13 }}>{rep.additional_notes}</div>
+                    )}
+                    {rep.status === 'pending_review' ? (
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => openApproveReportForm(rep)}
+                        >
+                          <CheckCircle2 size={13} />
+                          Validate & Add
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() =>
+                            onRejectReport(rep.id, 'Could not verify against authorized formulary.')
+                          }
+                        >
+                          <XCircle size={13} />
+                          Reject
+                        </button>
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        {rep.review_source_note ?? 'Reviewed'}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </section>
       )}
@@ -624,7 +717,7 @@ export function AdminPortal({
             </div>
           </div>
 
-          <div className="table-wrap">
+          <div className="table-wrap admin-desktop-table">
             <table className="data-table">
               <thead>
                 <tr>
@@ -685,6 +778,47 @@ export function AdminPortal({
                 ))}
               </tbody>
             </table>
+          </div>
+
+          <div className="admin-mobile-cards">
+            {pharmacies.map((p) => (
+              <div key={p.id} className="card-compact" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <strong style={{ fontSize: 15 }}>{p.name}</strong>
+                  <PharmacyStatusBadge status={p.verification_status} />
+                </div>
+                <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                  License: <span className="mono">{p.license_number}</span> • {p.phone}
+                </div>
+                <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                  {p.address || 'Not available'}, {p.city || 'Not available'}
+                </div>
+                {p.verification_status !== 'verified' ? (
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => onVerifyPharmacy(p.id, 'verified')}
+                    >
+                      Verify Pharmacy
+                    </button>
+                    {p.verification_status !== 'rejected' && (
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        onClick={() => onVerifyPharmacy(p.id, 'rejected')}
+                      >
+                        Reject
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    Verified {formatVerificationDate(p.verified_at)}
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         </section>
       )}

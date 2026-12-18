@@ -124,7 +124,7 @@ export function PharmacyMapView({
           overflow: 'hidden',
           background: '#eef6f8',
           position: 'relative',
-          height: 260,
+          height: 'clamp(220px, 38vw, 280px)',
         }}
       >
         {hasGoogleKey ? (
@@ -240,19 +240,24 @@ export function PharmacyMapView({
                 position: 'absolute',
                 bottom: 8,
                 left: 10,
+                right: 10,
+                maxWidth: 'fit-content',
                 background: 'rgba(255,255,255,0.92)',
                 border: '1px solid var(--border)',
                 borderRadius: 6,
                 padding: '4px 9px',
-                fontSize: 11.5,
+                fontSize: 11,
+                lineHeight: 1.35,
                 color: 'var(--text-secondary)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 6,
               }}
             >
-              <Navigation size={12} />
-              Google Maps ready ({hasGoogleKey ? 'Connected' : 'Interactive Local Map Preview — set VITE_GOOGLE_MAPS_API_KEY for live tiles'})
+              <Navigation size={12} style={{ flexShrink: 0 }} />
+              <span>
+                Google Maps ready ({hasGoogleKey ? 'Connected' : 'Interactive Local Map Preview — set VITE_GOOGLE_MAPS_API_KEY for live tiles'})
+              </span>
             </div>
           </div>
         )}
@@ -297,7 +302,8 @@ export function PharmacyMapView({
                     color: 'var(--text-muted)',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 10,
+                    gap: '4px 10px',
+                    flexWrap: 'wrap',
                   }}
                 >
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>

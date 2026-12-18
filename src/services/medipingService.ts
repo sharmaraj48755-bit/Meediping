@@ -38,6 +38,45 @@ import type {
 } from '../types/mediping';
 
 const STORAGE_KEY = 'mediping_local_state_v1';
+const ONBOARDING_STORAGE_KEY = 'mediping_onboarding_v1';
+
+export interface OnboardingSessionState {
+  customerOnboarded: boolean;
+  activeCustomerId: string | null;
+  pharmacyOnboarded: boolean;
+  activePharmacyUserId: string | null;
+}
+
+const DEFAULT_ONBOARDING: OnboardingSessionState = {
+  customerOnboarded: false,
+  activeCustomerId: null,
+  pharmacyOnboarded: false,
+  activePharmacyUserId: null,
+};
+
+export function loadOnboardingState(): OnboardingSessionState {
+  try {
+    const raw = localStorage.getItem(ONBOARDING_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_ONBOARDING };
+    const parsed = JSON.parse(raw) as Partial<OnboardingSessionState>;
+    return {
+      customerOnboarded: Boolean(parsed.customerOnboarded),
+      activeCustomerId: parsed.activeCustomerId ?? null,
+      pharmacyOnboarded: Boolean(parsed.pharmacyOnboarded),
+      activePharmacyUserId: parsed.activePharmacyUserId ?? null,
+    };
+  } catch {
+    return { ...DEFAULT_ONBOARDING };
+  }
+}
+
+export function saveOnboardingState(next: OnboardingSessionState): void {
+  try {
+    localStorage.setItem(ONBOARDING_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors in restricted environments
+  }
+}
 
 export interface MediPingLocalState {
   profiles: UserProfile[];
@@ -90,6 +129,7 @@ export function saveState(state: MediPingLocalState): void {
 export function resetDemoState(): MediPingLocalState {
   const fresh = cloneSeedState();
   saveState(fresh);
+  saveOnboardingState({ ...DEFAULT_ONBOARDING });
   return fresh;
 }
 
@@ -250,6 +290,54 @@ export async function registerUserAccount(
   };
   saveState(nextState);
   return { state: nextState, user: newUser, pharmacy: newPharmacy };
+}
+
+export function saveCustomerOnboardingProfile(
+  state: MediPingLocalState,
+  input: {
+    existingUserId?: string | null;
+    fullName: string;
+    allergyIssues: string;
+    hasNoAllergies: boolean;
+  }
+): { state: MediPingLocalState; user: UserProfile } {
+  const cleanName = input.fullName.trim();
+  const cleanAllergies = input.hasNoAllergies ? '' : input.allergyIssues.trim();
+
+  const existing = input.existingUserId
+    ? state.profiles.find((p) => p.id === input.existingUserId && p.role === 'customer')
+    : undefined;
+
+  let user: UserProfile;
+  let profiles: UserProfile[];
+
+  if (existing) {
+    user = {
+      ...existing,
+      full_name: cleanName,
+      allergy_issues: cleanAllergies,
+      has_no_allergies: input.hasNoAllergies,
+    };
+    profiles = state.profiles.map((p) => (p.id === existing.id ? user : p));
+  } else {
+    user = {
+      id: `usr-${crypto.randomUUID().slice(0, 8)}`,
+      full_name: cleanName,
+      email: `${cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '.') || 'customer'}@mediping.local`,
+      role: 'customer',
+      allergy_issues: cleanAllergies,
+      has_no_allergies: input.hasNoAllergies,
+      created_at: new Date().toISOString(),
+    };
+    profiles = [...state.profiles, user];
+  }
+
+  const nextState: MediPingLocalState = {
+    ...state,
+    profiles,
+  };
+  saveState(nextState);
+  return { state: nextState, user };
 }
 
 export async function logCustomerSearch(

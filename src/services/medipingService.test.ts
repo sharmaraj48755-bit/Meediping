@@ -3,10 +3,13 @@ import {
   adminPublishMedicineToCatalogue,
   adminUpdatePharmacyStatus,
   clearCustomerSearchActivity,
+  loadOnboardingState,
   loadState,
   logCustomerSearch,
   resetDemoState,
   revealTargetComposition,
+  saveCustomerOnboardingProfile,
+  saveOnboardingState,
   submitAvailabilityRequest,
   submitMissingMedicineReport,
   submitPharmacyReply,
@@ -132,5 +135,35 @@ describe('MediPing Service Workflows', () => {
 
     state = await adminUpdatePharmacyStatus(state, 'pharm-4', 'verified', admin);
     expect(state.pharmacies.find((p) => p.id === 'pharm-4')!.verification_status).toBe('verified');
+  });
+
+  it('persists first-time customer name and allergy issues and resets onboarding cleanly', () => {
+    let state = loadState();
+    const initialOnboarding = loadOnboardingState();
+    expect(initialOnboarding.customerOnboarded).toBe(false);
+    expect(initialOnboarding.pharmacyOnboarded).toBe(false);
+
+    const { state: updated, user } = saveCustomerOnboardingProfile(state, {
+      existingUserId: 'usr-cust-1',
+      fullName: 'Priya Nair',
+      allergyIssues: 'Penicillin, Ibuprofen',
+      hasNoAllergies: false,
+    });
+    state = updated;
+    expect(user.full_name).toBe('Priya Nair');
+    expect(user.allergy_issues).toBe('Penicillin, Ibuprofen');
+
+    saveOnboardingState({
+      customerOnboarded: true,
+      activeCustomerId: user.id,
+      pharmacyOnboarded: true,
+      activePharmacyUserId: 'usr-pharm-1',
+    });
+    expect(loadOnboardingState().customerOnboarded).toBe(true);
+    expect(loadOnboardingState().pharmacyOnboarded).toBe(true);
+
+    resetDemoState();
+    expect(loadOnboardingState().customerOnboarded).toBe(false);
+    expect(loadOnboardingState().pharmacyOnboarded).toBe(false);
   });
 });
