@@ -1,30 +1,13 @@
 {
-  "name": "mediping-local",
+  "name": "mediping-root",
   "private": true,
-  "version": "1.0.0",
-  "type": "module",
+  "workspaces": [
+    "Documents/mediping-local"
+  ],
   "scripts": {
-    "dev": "vite --host 0.0.0.0 --port 3000",
-    "build": "tsc -b && vite build",
-    "lint": "tsc --noEmit",
-    "preview": "vite preview",
-    "test": "vitest run"
-  },
-  "engines": {
-    "node": ">=20.0.0"
-  },
-  "dependencies": {
-    "@supabase/supabase-js": "2.49.1",
-    "lucide-react": "^0.475.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0"
-  },
-  "devDependencies": {
-    "@types/react": "^19.0.10",
-    "@types/react-dom": "^19.0.4",
-    "@vitejs/plugin-react": "^4.3.4",
-    "typescript": "~5.7.2",
-    "vite": "^6.1.0",
-    "vitest": "^3.0.6"
+    "dev": "npm --prefix Documents/mediping-local run dev",
+    "build": "npm --prefix Documents/mediping-local run build",
+    "lint": "npm --prefix Documents/mediping-local run lint",
+    "test": "npm --prefix Documents/mediping-local run test"
   }
 }

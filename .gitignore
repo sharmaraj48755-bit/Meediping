@@ -1,5 +1,7 @@
 node_modules
 dist
+.vite
+bun.lock
 .env
 .env.local
 tsconfig.tsbuildinfo
